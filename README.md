@@ -156,6 +156,26 @@ Override the plugin entry in your profile's `cordis.patch.yml` (or via `--patch`
 
 `runs/` and `workspaces/` are ignored by the data directory's `.gitignore`; `harness/` and `library/` can be committed if you want to version the improvement.
 
+### Reading a run's outcome
+
+`progress.log` is the authoritative completion record, and the tool's return value
+is not. A refine call can come back as `Error: tool call aborted` while the run
+has in fact finished — the abort originates in the caller's transport/timeout
+layer, not in the run itself. Retrying on that signal alone re-runs the whole
+probe/compose cycle and pays for work that was already done.
+
+Before treating a run as failed, read the last line of `runs/<run>/progress.log`:
+
+| Last line | Meaning |
+|---|---|
+| `done: kept the current harness · winner=base` | finished, nothing adopted |
+| `done: adopted … · winner=…` | finished, harness replaced |
+| anything else, or the file ends mid-step | genuinely unfinished — a retry is reasonable |
+
+Once the run closes, `run.json` in the same directory carries the structured
+outcome (`winner`, `updatedAt`), so a caller that has to poll has two independent
+signals to read instead of guessing from the tool response.
+
 ## Verification
 
 `npm test` covers the harness surface and validation rules, the store/library, workspace copy/diffing, and trajectory rendering.
